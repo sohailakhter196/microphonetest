@@ -8,17 +8,16 @@ const volumeLevel = document.getElementById("volumeLevel");
 const timerEl = document.getElementById("timer");
 const statusEl = document.getElementById("status");
 const statusIndicator = document.getElementById("statusIndicator");
-const gainControl = document.getElementById("gainControl");
-const gainValue = document.getElementById("gainValue");
+// REMOVED: gainControl and gainValue
 const loopbackToggle = document.getElementById("loopbackToggle");
-const noiseToggle = document.getElementById("noiseSuppressionToggle");
+// REMOVED: noiseToggle
 const micSelect = document.getElementById("micSelect");
 
 // Audio Variables
 let mediaStream = null;
 let audioContext = null;
 let analyser = null;
-let gainNode = null;
+// REMOVED: gainNode
 let source = null;
 let recorder = null;
 let dataChunks = [];
@@ -28,15 +27,12 @@ let selectedDeviceId = null;
 const volumeHistory = new Array(60).fill(0);
 
 // Canvas Elements
-const waveformCanvas = document.getElementById("waveform");
 const spectrumCanvas = document.getElementById("spectrum");
-const wfCtx = waveformCanvas.getContext("2d");
 const spCtx = spectrumCanvas.getContext("2d");
 
 // Initialize microphone list (without requesting permission)
 async function populateMicrophoneList() {
   try {
-    // Try to enumerate devices directly (won't work without permission in most browsers)
     const devices = await navigator.mediaDevices.enumerateDevices();
     micSelect.innerHTML = "";
     const mics = devices.filter((d) => d.kind === "audioinput");
@@ -64,24 +60,34 @@ async function populateMicrophoneList() {
 
 // Set canvas dimensions
 function resizeCanvases() {
-  waveformCanvas.width = waveformCanvas.offsetWidth * window.devicePixelRatio;
-  waveformCanvas.height = waveformCanvas.offsetHeight * window.devicePixelRatio;
   spectrumCanvas.width = spectrumCanvas.offsetWidth * window.devicePixelRatio;
   spectrumCanvas.height = spectrumCanvas.offsetHeight * window.devicePixelRatio;
-
-  wfCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
   spCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
 }
 
-// Visualizer drawing
+// Toggle loopback functionality - KEPT
+function toggleLoopback(enable) {
+  if (!audioContext || !analyser) return;
+
+  // Disconnect analyser from destination if connected
+  try {
+    analyser.disconnect(audioContext.destination);
+  } catch(e) {
+    // Ignore if not connected
+  }
+
+  if (enable) {
+    analyser.connect(audioContext.destination);
+  }
+}
+
+// Visualizer drawing - only frequency spectrum
 function drawVisualizer() {
   if (!analyser) return;
 
   const bufferLength = analyser.frequencyBinCount;
-  const waveformData = new Uint8Array(bufferLength);
   const spectrumData = new Uint8Array(bufferLength);
 
-  analyser.getByteTimeDomainData(waveformData);
   analyser.getByteFrequencyData(spectrumData);
 
   // Calculate volume
@@ -96,37 +102,8 @@ function drawVisualizer() {
   volumeBar.style.width = `${volumePercent}%`;
   volumeLevel.textContent = `${volumePercent}%`;
 
-  // Clear canvases
-  wfCtx.clearRect(0, 0, waveformCanvas.width, waveformCanvas.height);
+  // Clear canvas
   spCtx.clearRect(0, 0, spectrumCanvas.width, spectrumCanvas.height);
-
-  // Draw waveform
-  wfCtx.beginPath();
-  wfCtx.lineWidth = 2;
-  wfCtx.strokeStyle = "#393E46";
-
-  const sliceWidth =
-    waveformCanvas.width / bufferLength / window.devicePixelRatio;
-  let x = 0;
-
-  for (let i = 0; i < bufferLength; i++) {
-    const v = waveformData[i] / 128.0;
-    const y = (v * waveformCanvas.height) / window.devicePixelRatio / 2;
-
-    if (i === 0) {
-      wfCtx.moveTo(x, y);
-    } else {
-      wfCtx.lineTo(x, y);
-    }
-
-    x += sliceWidth;
-  }
-
-  wfCtx.lineTo(
-    waveformCanvas.width / window.devicePixelRatio,
-    waveformCanvas.height / window.devicePixelRatio / 2
-  );
-  wfCtx.stroke();
 
   // Draw spectrum
   const barWidth =
@@ -169,33 +146,31 @@ function updateTimer() {
   timerEl.textContent = `${mins}:${secs}`;
 }
 
-// Start recording - now with proper permission request
+// Start recording - NO noise suppression or gain control
 startBtn.onclick = async () => {
   try {
-    // UI Feedback while connecting
     startBtn.disabled = true;
     startBtn.innerHTML =
       '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Connecting...';
     statusEl.textContent = "Connecting...";
     statusIndicator.className = "status-indicator blinking";
 
+    // REMOVED: noiseSuppression and autoGainControl
     const constraints = {
       audio: {
         deviceId: selectedDeviceId ? { exact: selectedDeviceId } : undefined,
-        noiseSuppression: noiseToggle.checked,
-        autoGainControl: false,
         echoCancellation: false,
+        // noiseSuppression: REMOVED
+        // autoGainControl: REMOVED
       },
     };
 
-    // REQUEST MICROPHONE ACCESS HERE - only when user clicks
     mediaStream = await navigator.mediaDevices
       .getUserMedia(constraints)
       .catch((err) => {
         throw err;
       });
 
-    // Now that we have permission, refresh microphone list with labels
     const devices = await navigator.mediaDevices.enumerateDevices();
     const mics = devices.filter((d) => d.kind === "audioinput");
     if (mics.length > 0) {
@@ -210,27 +185,23 @@ startBtn.onclick = async () => {
       micSelect.value = selectedDeviceId;
     }
 
-    // Initialize audio context
     audioContext = new (window.AudioContext || window.webkitAudioContext)();
 
-    // Create audio nodes
     source = audioContext.createMediaStreamSource(mediaStream);
     analyser = audioContext.createAnalyser();
     analyser.fftSize = 2048;
-    gainNode = audioContext.createGain();
-    gainNode.gain.value = parseFloat(gainControl.value);
-
-    // Connect nodes
-    source.connect(gainNode);
-    gainNode.connect(analyser);
-
+    
+    // REMOVED: gainNode - connect source directly to analyser
+    source.connect(analyser);
+    
+    // Connect analyser for recording
+    const dest = audioContext.createMediaStreamDestination();
+    analyser.connect(dest);
+    
+    // Setup loopback if enabled (KEPT)
     if (loopbackToggle.checked) {
       analyser.connect(audioContext.destination);
     }
-
-    // Set up recording
-    const dest = audioContext.createMediaStreamDestination();
-    analyser.connect(dest);
 
     recorder = new MediaRecorder(dest.stream);
     dataChunks = [];
@@ -249,27 +220,22 @@ startBtn.onclick = async () => {
       downloadBtn.disabled = false;
     };
 
-    // Start recording
-    recorder.start(100); // Collect data every 100ms
+    recorder.start(100);
 
-    // Start timer
     recordingStartTime = Date.now();
     recordingTimer = setInterval(updateTimer, 1000);
 
-    // Update UI
     statusEl.textContent = "Connected";
     statusEl.className = "text-success";
     statusIndicator.className = "status-indicator status-success";
     stopBtn.disabled = false;
-    startBtn.innerHTML = '<i class="bi bi-mic-fill me-2"></i>Start';
+    startBtn.innerHTML = '<i class="bi bi-mic-fill me-2"></i>Start Recording';
 
-    // Start visualization
     resizeCanvases();
     drawVisualizer();
   } catch (err) {
     console.error("Recording Error:", err);
 
-    // Reset UI
     startBtn.disabled = false;
     startBtn.innerHTML = '<i class="bi bi-mic-fill me-2"></i>Start Recording';
     statusEl.textContent =
@@ -277,12 +243,10 @@ startBtn.onclick = async () => {
     statusEl.className = "text-danger";
     statusIndicator.className = "status-indicator status-danger";
 
-    // Clean up if partially initialized
     if (mediaStream) {
       mediaStream.getTracks().forEach((track) => track.stop());
     }
 
-    // Specific error messages
     if (err.name === "NotAllowedError") {
       alert(
         "❌ Microphone access was denied. Please allow microphone access to use this feature."
@@ -305,37 +269,30 @@ startBtn.onclick = async () => {
 
 // Stop recording
 stopBtn.onclick = () => {
-  // Stop recording if active
   if (recorder && recorder.state === "recording") {
     recorder.stop();
   }
 
-  // Stop timer
   if (recordingTimer) {
     clearInterval(recordingTimer);
   }
 
-  // Stop media stream
   if (mediaStream) {
     mediaStream.getTracks().forEach((track) => track.stop());
   }
 
-  // Close audio context
   if (audioContext) {
     audioContext
       .close()
       .catch((e) => console.log("AudioContext close error:", e));
   }
 
-  // Reset variables
   mediaStream = null;
   audioContext = null;
   analyser = null;
-  gainNode = null;
   source = null;
   recorder = null;
 
-  // Update UI
   statusEl.textContent = "Stopped";
   statusEl.className = "text-danger";
   statusIndicator.className = "status-indicator status-danger";
@@ -345,19 +302,18 @@ stopBtn.onclick = () => {
   volumeBar.style.width = "0%";
   volumeLevel.textContent = "0%";
 
-  // Clear canvases
-  wfCtx.clearRect(0, 0, waveformCanvas.width, waveformCanvas.height);
   spCtx.clearRect(0, 0, spectrumCanvas.width, spectrumCanvas.height);
 };
 
 // Initialize application
 window.addEventListener("load", async () => {
   try {
-    // Set up UI controls
-    gainControl.addEventListener("input", () => {
-      gainValue.textContent = gainControl.value;
-      if (gainNode) {
-        gainNode.gain.value = parseFloat(gainControl.value);
+    // REMOVED: gainControl event listener
+    
+    // Loopback toggle listener - KEPT
+    loopbackToggle.addEventListener("change", () => {
+      if (audioContext && analyser) {
+        toggleLoopback(loopbackToggle.checked);
       }
     });
 
@@ -365,13 +321,11 @@ window.addEventListener("load", async () => {
       selectedDeviceId = micSelect.value;
     };
 
-    // Handle window resize
     window.addEventListener("resize", () => {
       resizeCanvases();
       if (analyser) drawVisualizer();
     });
 
-    // Set up download button
     downloadBtn.onclick = () => {
       if (!playback.src) return;
 
@@ -386,7 +340,6 @@ window.addEventListener("load", async () => {
       document.body.removeChild(a);
     };
 
-    // Initial setup
     resizeCanvases();
     await populateMicrophoneList();
   } catch (err) {
