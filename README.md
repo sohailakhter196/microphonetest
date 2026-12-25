@@ -4,11 +4,6 @@ A simple, browser-based microphone testing tool that lets you quickly check if y
 
 🌐 Live Demo: https://microphone-test.com/
 
-# 🖼️ Preview
-
-Here’s a quick preview of the interface:
-![Project Logo](images.png)
-
 # ✨ Features
 
 🔊 Live Microphone Preview — Hear your mic input in real-time.
