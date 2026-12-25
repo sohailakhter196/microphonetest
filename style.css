@@ -9,9 +9,10 @@ body {
   background: rgba(255, 255, 255, 0.9);
   border: none;
   border-radius: 1.5rem;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+ /* box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);*/
   backdrop-filter: blur(10px);
   overflow: hidden;
+	border:1px solid #dddad4;
 }
 
 .visualizer {
@@ -141,7 +142,7 @@ h2 {
   display: inline-block;
 }
 
-h2::after {
+/*h2::after {
   content: "";
   position: absolute;
   bottom: -8px;
@@ -151,12 +152,12 @@ h2::after {
   height: 3px;
   background: linear-gradient(90deg, #393e46 0%, #948979 100%);
   border-radius: 3px;
-}
+}*/
 
 .control-group {
   background: rgba(223, 208, 184, 0.2);
   border-radius: 1rem;
-  padding: 1.25rem;
+  padding: 1rem;
   margin-bottom: 1.5rem;
 }
 
@@ -167,3 +168,4 @@ h2::after {
 .form-range::-moz-range-thumb {
   background: #393e46;
 }
+
